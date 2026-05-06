@@ -71,6 +71,7 @@ class SyncItem:
     remote_mtime_ms: int = 0
     # Refreshed local baseline, carried so REFRESH_STATE does not re-hash.
     local_mtime: float = 0.0
+    # Also reused by _execute_one for the upload's DB record.
     local_hash: str = ""
 
 
@@ -254,7 +255,8 @@ class SyncEngine:
                     continue
                 if mtime == rec.local_mtime:
                     continue
-                if file_hash(full) == rec.local_hash:
+                h = file_hash(full)
+                if h == rec.local_hash:
                     continue
                 items.append(SyncItem(
                     rel_path=rel,
@@ -262,6 +264,7 @@ class SyncEngine:
                     local_path=full,
                     remote_id=rec.remote_id,
                     remote_mtime_ms=rec.remote_mtime_ms,
+                    local_hash=h,
                 ))
         return items
 
@@ -308,7 +311,7 @@ class SyncEngine:
             self.db.upsert(FileRecord(
                 rel_path=rel,
                 local_mtime=local.stat().st_mtime,
-                local_hash=file_hash(local),
+                local_hash=item.local_hash or file_hash(local),
                 remote_mtime_ms=_remote_mtime_ms(meta),
                 remote_id=meta.get("id", file_id),
             ))
